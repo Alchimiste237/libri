@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\EnsureRole;
 use App\Http\Middleware\OptionalSanctumAuth;
+use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetLocale;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -20,9 +21,22 @@ return Application::configure(basePath: dirname(__DIR__))
             'role' => EnsureRole::class,
         ]);
 
+        // Behind Caddy/nginx: trust all proxies so $request->secure() and
+        // client IPs (rate limiting, logs) reflect X-Forwarded-* headers.
+        $middleware->trustProxies(at: '*');
+
+        // Global API rate limit (per IP, Redis in production).
+        $middleware->throttleApi();
+
+        $middleware->append(SecurityHeaders::class);
+
         $middleware->appendToGroup('api', [
             SetLocale::class,
             OptionalSanctumAuth::class,
+        ]);
+
+        $middleware->validateCsrfTokens(except: [
+            'payments/webhook/*',
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

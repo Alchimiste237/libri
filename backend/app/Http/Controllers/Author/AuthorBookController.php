@@ -72,6 +72,18 @@ class AuthorBookController extends Controller
             throw ValidationException::withMessages(['file' => 'Only PDF and EPUB files are supported.']);
         }
 
+        // Defense in depth: extension check above plus a finfo content sniff.
+        // EPUB is a ZIP container, so libmagic may report either
+        // application/epub+zip or application/zip depending on the database.
+        $mime = (string) $file->getMimeType();
+        $allowedMimes = [
+            'pdf' => ['application/pdf'],
+            'epub' => ['application/epub+zip', 'application/zip', 'application/x-zip-compressed'],
+        ];
+        if (! in_array($mime, $allowedMimes[$format], true)) {
+            throw ValidationException::withMessages(['file' => 'The uploaded file content does not match a valid PDF or EPUB.']);
+        }
+
         $path = $file->store('books/'.$request->user()->id, 'local');
         $coverPath = null;
 

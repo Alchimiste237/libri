@@ -24,6 +24,13 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
+        // Demo catalogue and accounts are for local development only.
+        if (app()->environment('production')) {
+            $this->command?->warn('Production environment: demo seed data skipped. Use php artisan libri:create-admin to create the first administrator.');
+
+            return;
+        }
+
         $settings = app(SettingsService::class);
         $settings->set('platform_name', 'Libri');
         $settings->set('author_pool_share', '0.60');

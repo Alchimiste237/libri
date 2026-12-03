@@ -60,8 +60,8 @@ Route::post('/copyright-complaints', [CopyrightComplaintController::class, 'stor
 | Authentication
 |--------------------------------------------------------------------------
 */
-Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:10,1');
-Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:6,1');
+Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:auth');
+Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:auth');
 
 /*
 |--------------------------------------------------------------------------
@@ -83,7 +83,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/books/{book}/bookmarks', [BookmarkController::class, 'store']);
     Route::delete('/bookmarks/{bookmark}', [BookmarkController::class, 'destroy']);
     Route::get('/books/{book}/read', [ReadingController::class, 'show']);
-    Route::post('/reading/heartbeat', [ReadingController::class, 'heartbeat']);
+    Route::post('/reading/heartbeat', [ReadingController::class, 'heartbeat'])->middleware('throttle:heartbeat');
 
     // Reviews
     Route::post('/books/{book}/reviews', [ReviewController::class, 'store']);
@@ -91,7 +91,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Billing
     Route::get('/subscriptions/current', [SubscriptionController::class, 'current']);
-    Route::post('/subscriptions/checkout', [SubscriptionController::class, 'checkout']);
+    Route::post('/subscriptions/checkout', [SubscriptionController::class, 'checkout'])->middleware('throttle:checkout');
     Route::post('/subscriptions/{subscription}/cancel', [SubscriptionController::class, 'cancel']);
     Route::get('/payments', [SubscriptionController::class, 'payments']);
     Route::post('/payments/{reference}/confirm', [SubscriptionController::class, 'confirm']);
