@@ -1,0 +1,331 @@
+# Product Requirements Document (PRD)
+
+**Project:** Digital Book Publishing & Reading Platform  
+**Version:** 0.1 — Initial Product Specification  
+**Status:** Product discovery / pre-development
+
+## 1. Product vision
+
+Build a bilingual digital publishing and reading platform that allows independent authors to publish their books and readers to access a large digital library through recurring subscriptions.
+
+The platform will operate as a marketplace connecting three primary actors:
+
+- Authors: Publish and manage digital books.
+- Readers: Discover, subscribe to, and read books online.
+- Administrators: Manage the platform, moderate publications, and oversee financial operations.
+
+The initial market will be Cameroon, with an architecture designed to support international expansion.
+
+## 2. Business model
+
+The platform will use a hybrid subscription model.
+
+### Reader subscriptions
+
+Readers pay recurring subscriptions to access the catalogue.
+
+- Monthly subscription.
+- Yearly subscription.
+- Unlimited access to approved books while the subscription is active.
+- Free previews for non-subscribers.
+
+### Author subscriptions
+
+Basic publishing will remain free.
+
+Optional premium author subscriptions may be introduced in the future, offering additional features such as advanced analytics, promotional tools, and enhanced publishing capabilities.
+
+### Author revenue distribution
+
+60% of eligible subscription revenue will be allocated to an author revenue pool.
+
+The remaining 40% will be retained by the platform.
+
+The author pool will be distributed according to qualified reading activity.
+
+**Proposed calculation:**
+
+Author earnings = Author's qualified reading activity / Total qualified reading activity × Author revenue pool.
+
+The precise definition of eligible net subscription revenue, including treatment of taxes, refunds and payment processing fees, must be finalized before financial implementation.
+
+### Author payouts
+
+- Monthly payout cycle.
+- Minimum payout threshold.
+- Unpaid balances roll over to subsequent months.
+- Author earnings dashboard.
+- Payout history and transaction records.
+
+The minimum payout amount is yet to be determined.
+
+## 3. Target audience
+
+The platform targets the general reading public.
+
+Potential content categories include:
+
+- Fiction and novels.
+- Educational books.
+- Academic publications.
+- Personal development.
+- Business and entrepreneurship.
+- Technology and science.
+- History and culture.
+- Children's books.
+- Other literary categories.
+
+The platform should support both English and French interfaces and accommodate books in multiple languages.
+
+## 4. Geographic and payment strategy
+
+### Initial market
+
+Cameroon.
+
+### Future markets
+
+Other African countries and international markets.
+
+### Supported currencies
+
+- XAF (Central African CFA franc).
+- USD (United States dollar).
+- EUR (Euro).
+
+Currency availability, conversion and settlement rules will depend on the user's market and supported payment providers.
+
+### Payment methods
+
+- Mobile Money, including MTN Mobile Money and Orange Money.
+- Bank cards.
+
+The payment architecture should support integration with suitable payment providers and allow additional providers to be added without redesigning the subscription system.
+
+## 5. User roles
+
+### Reader
+
+- Register and authenticate.
+- Browse books.
+- Search and filter publications.
+- Preview books.
+- Subscribe to a reading plan.
+- Read books online.
+- Bookmark reading positions.
+- Save books to a personal library.
+- Manage subscriptions.
+- View payment history.
+- Rate and review publications.
+
+### Author
+
+- Register and manage an author profile.
+- Submit digital books.
+- Upload book covers.
+- Provide publication metadata.
+- Save drafts.
+- Submit books for approval.
+- Monitor publication status.
+- Edit and update publications.
+- View reading statistics.
+- Monitor estimated earnings.
+- Manage payout information.
+- View payout history.
+
+### Administrator
+
+- Manage accounts and roles.
+- Review submitted publications.
+- Approve or reject books.
+- Manage categories and genres.
+- Moderate content.
+- Manage subscriptions and payment records.
+- Monitor reading activity.
+- Review author earnings.
+- Process payout requests.
+- Manage copyright complaints.
+- Configure platform settings.
+
+## 6. Functional requirements
+
+### 6.1 Authentication
+
+- Email registration and verification.
+- Login and logout.
+- Password recovery.
+- User profile management.
+- Role-based access control.
+- Account suspension and termination.
+
+### 6.2 Book publishing
+
+Supported upload formats:
+
+- PDF.
+- EPUB.
+
+Book metadata:
+
+- Title.
+- Description.
+- Author.
+- Cover image.
+- Genre and category.
+- Language.
+- Publication date.
+- ISBN (optional).
+- Copyright and distribution declaration.
+
+Publication workflow:
+
+Draft → Pending review → Approved or Rejected → Published.
+
+Rejected publications must include an explanation, allowing authors to correct and resubmit them.
+
+### 6.3 Book discovery
+
+- Public catalogue.
+- Featured books.
+- New releases.
+- Popular publications.
+- Categories and genres.
+- Search by title, author and keyword.
+- Language filtering.
+- Author profiles.
+- Book detail pages.
+- Free previews.
+
+### 6.4 Online reading
+
+The platform must provide an integrated browser-based reading experience.
+
+Required features:
+
+- Chapter navigation.
+- Page navigation.
+- Reading progress synchronization.
+- Bookmarks.
+- Adjustable font size.
+- Light and dark reading themes.
+- Table of contents.
+- In-book search where supported.
+- Responsive reading interface.
+
+Original uploaded files must not be exposed through public download URLs.
+
+Access control, protected content delivery, short-lived authorization tokens and personalized watermarking should be considered.
+
+Absolute prevention of screenshots and copying cannot be guaranteed.
+
+### 6.5 Subscription management
+
+- Monthly and yearly subscription plans.
+- Subscription activation.
+- Payment processing.
+- Renewal management.
+- Subscription cancellation.
+- Payment history.
+- Failed payment handling.
+- Expiration handling.
+- Subscription status tracking.
+
+Full reading access requires an active subscription.
+
+Public previews remain available without a subscription.
+
+### 6.6 Author earnings
+
+- Reading session tracking.
+- Qualified reading activity calculation.
+- Fraud and abnormal activity detection.
+- Monthly revenue pool calculation.
+- Author earnings dashboard.
+- Monthly payout processing.
+- Minimum payout threshold.
+- Payout history.
+
+All earnings calculations must be performed and recorded by the backend.
+
+## 7. Business rules
+
+1. Anyone can register as an author.
+2. Basic publishing is free.
+3. All new publications require administrator approval.
+4. Only approved publications appear in the public catalogue.
+5. Readers can browse and preview books without subscribing.
+6. Full reading access requires an active subscription.
+7. Readers cannot directly download original books.
+8. Authors receive compensation based on qualified reading activity.
+9. 60% of eligible subscription revenue is allocated to the author pool.
+10. Author payouts are calculated monthly.
+11. Authors must reach the minimum payout threshold before payment.
+12. Suspicious reading activity must not automatically generate earnings.
+13. Copyright complaints must have a defined review and takedown process.
+
+## 8. Non-functional requirements
+
+- Security and data protection.
+- Responsive design.
+- High availability.
+- Scalable infrastructure.
+- Efficient book processing.
+- Fast catalogue browsing.
+- Reliable reading progress synchronization.
+- English and French localization.
+- Accessible user interfaces.
+- Regular database and file backups.
+- Centralized logging and monitoring.
+- Maintainable and modular software architecture.
+
+## 9. MVP scope
+
+The first release should concentrate on the essential publishing, subscription and reading workflows.
+
+| Module | MVP scope |
+|---|---|
+| Authentication | Registration, login, roles |
+| Reader | Catalogue, search, book details |
+| Author | Profile, book submission |
+| Admin | Publication approval and management |
+| Book reader | Online reading and bookmarks |
+| Subscription | Monthly/yearly billing |
+| Payments | Mobile Money and bank cards |
+| Earnings | Reading statistics and calculations |
+| Payouts | Monthly payout management |
+
+Features such as personalized recommendations, social reading, author premium subscriptions and advanced analytics can be introduced in subsequent releases.
+
+## 10. Success indicators
+
+The platform should monitor:
+
+- Number of registered readers.
+- Number of registered authors.
+- Number of published books.
+- Monthly active readers.
+- Subscription conversion rate.
+- Monthly recurring revenue.
+- Subscription renewal rate.
+- Average reading activity.
+- Author earnings and payout completion.
+- Book approval time.
+- Reader retention.
+
+## 11. Outstanding decisions
+
+The following details must be resolved before development:
+
+- Final product name and branding.
+- Subscription prices.
+- Free preview limits.
+- Minimum author payout amount.
+- Exact calculation of eligible revenue.
+- Qualified reading activity definition.
+- Payment provider selection.
+- Supported payout destinations.
+- Refund and cancellation policy.
+- Copyright and content moderation policy.
+- Detailed privacy and data retention policy.
+
+**End of PRD Version 0.1.**

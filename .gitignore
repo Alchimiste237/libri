@@ -1,0 +1,28 @@
+# Local portable database used for development on this machine
+.devdb/
+
+# Dependencies & build output
+node_modules/
+frontend/node_modules/
+frontend/dist/
+backend/vendor/
+
+# Secrets & environment
+.env
+.env.*
+!.env.example
+backend/.env
+frontend/.env
+
+# Local files & caches
+backend/database/database.sqlite
+backend/.phpunit.result.cache
+*.log
+*.cache
+.DS_Store
+Thumbs.db
+
+# Editors
+.idea/
+.vscode/
+.phpactor.json
