@@ -1,6 +1,5 @@
 const BASE_URL = (import.meta.env.VITE_API_URL ?? 'http://localhost:8000/api').replace(/\/$/, '')
 
-const TOKEN_KEY = 'libri.token'
 const LOCALE_KEY = 'libri.locale'
 
 export class ApiError extends Error {
@@ -19,10 +18,13 @@ export class ApiError extends Error {
   }
 }
 
-export const authToken = {
-  get: () => localStorage.getItem(TOKEN_KEY),
-  set: (token: string) => localStorage.setItem(TOKEN_KEY, token),
-  clear: () => localStorage.removeItem(TOKEN_KEY),
+/**
+ * Reads the encrypted XSRF-TOKEN cookie set by Laravel so state-changing
+ * requests pass CSRF validation when using httpOnly session cookies.
+ */
+function xsrfToken(): string | undefined {
+  const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/)
+  return match ? decodeURIComponent(match[1]) : undefined
 }
 
 export function currentLocale(): 'en' | 'fr' {
@@ -33,6 +35,20 @@ export function setStoredLocale(locale: string) {
   localStorage.setItem(LOCALE_KEY, locale)
 }
 
+/** Ensures the Laravel session + XSRF-TOKEN cookies exist (idempotent). */
+export async function ensureCsrfCookie(): Promise<void> {
+  const base = BASE_URL.replace(/\/api$/, '')
+  try {
+    await fetch(`${base}/sanctum/csrf-cookie`, {
+      method: 'GET',
+      credentials: 'include',
+      headers: { Accept: 'application/json' },
+    })
+  } catch {
+    // Offline or API unreachable — the next request will surface the error.
+  }
+}
+
 type RequestOptions = {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   body?: unknown
@@ -40,14 +56,15 @@ type RequestOptions = {
 }
 
 export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const method = options.method ?? 'GET'
   const headers: Record<string, string> = {
     Accept: 'application/json',
     'X-Locale': currentLocale(),
   }
 
-  const token = authToken.get()
-  if (token) {
-    headers.Authorization = `Bearer ${token}`
+  const token = xsrfToken()
+  if (token && method !== 'GET') {
+    headers['X-XSRF-TOKEN'] = token
   }
 
   let payload: BodyInit | undefined
@@ -63,9 +80,10 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
 
   try {
     response = await fetch(`${BASE_URL}${path}`, {
-      method: options.method ?? 'GET',
+      method,
       headers,
       body: payload,
+      credentials: 'include',
     })
   } catch {
     throw new ApiError('Cannot reach the Libri server. Is the API running?', 0)
@@ -78,7 +96,7 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
   const data = await response.json().catch(() => null)
 
   if (!response.ok) {
-    if (response.status === 401 && token) {
+    if (response.status === 401) {
       window.dispatchEvent(new Event('libri:unauthorized'))
     }
 

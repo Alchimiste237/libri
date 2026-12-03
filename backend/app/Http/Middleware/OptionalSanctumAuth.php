@@ -15,7 +15,8 @@ class OptionalSanctumAuth
 {
     public function handle(Request $request, Closure $next): Response
     {
-        if (! $request->user() && $request->bearerToken()) {
+        if (! $request->user()) {
+            // Resolves session cookie first, then bearer token if present.
             $user = Auth::guard('sanctum')->user();
 
             if ($user) {

@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
-import { api, authToken } from './api'
+import { api, ensureCsrfCookie } from './api'
 import type { Role, User } from './types'
 
 type RegisterPayload = {
@@ -26,20 +26,13 @@ const AuthContext = createContext<AuthContextValue | null>(null)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
-  const [loading, setLoading] = useState<boolean>(() => Boolean(authToken.get()))
+  const [loading, setLoading] = useState<boolean>(true)
 
   const refresh = useCallback(async () => {
-    if (!authToken.get()) {
-      setUser(null)
-      setLoading(false)
-      return
-    }
-
     try {
       const me = await api<User>('/auth/me')
       setUser(me)
     } catch {
-      authToken.clear()
       setUser(null)
     } finally {
       setLoading(false)
@@ -47,12 +40,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   useEffect(() => {
-    void refresh()
+    void (async () => {
+      await ensureCsrfCookie()
+      await refresh()
+    })()
   }, [refresh])
 
   useEffect(() => {
     const onUnauthorized = () => {
-      authToken.clear()
       setUser(null)
     }
 
@@ -62,24 +57,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const login = useCallback(async (email: string, password: string) => {
-    const result = await api<{ token: string; user: User }>('/auth/login', {
+    await ensureCsrfCookie()
+    const result = await api<{ user: User }>('/auth/login', {
       method: 'POST',
       body: { email, password },
     })
 
-    authToken.set(result.token)
     setUser(result.user)
 
     return result.user
   }, [])
 
   const register = useCallback(async (payload: RegisterPayload) => {
-    const result = await api<{ token: string; user: User }>('/auth/register', {
+    await ensureCsrfCookie()
+    const result = await api<{ user: User }>('/auth/register', {
       method: 'POST',
       body: payload,
     })
 
-    authToken.set(result.token)
     setUser(result.user)
 
     return result.user
@@ -89,10 +84,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await api('/auth/logout', { method: 'POST' })
     } catch {
-      // Token may already be gone; local sign-out still applies.
+      // Session may already be gone; local sign-out still applies.
     }
 
-    authToken.clear()
     setUser(null)
   }, [])
 

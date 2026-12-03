@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Resources\UserResource;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -37,6 +38,13 @@ class AuthController extends Controller
             ]);
         }
 
+        // Establish a session for the SPA (cookie auth) when the request is
+        // stateful; always issue a bearer token for non-browser API clients.
+        if ($request->hasSession()) {
+            $request->session()->migrate(true);
+            Auth::login($user);
+        }
+
         $token = $user->createToken('web')->plainTextToken;
 
         return response()->json([
@@ -62,6 +70,12 @@ class AuthController extends Controller
             throw ValidationException::withMessages(['email' => 'This account has been suspended. Contact support.']);
         }
 
+        // Session cookie for the SPA when stateful; bearer token otherwise.
+        if ($request->hasSession()) {
+            $request->session()->migrate(true);
+            Auth::login($user);
+        }
+
         $user->tokens()->where('name', 'web')->where('created_at', '<', now()->subDays(30))->delete();
         $token = $user->createToken('web')->plainTextToken;
 
@@ -73,7 +87,13 @@ class AuthController extends Controller
 
     public function logout(Request $request)
     {
-        $request->user()->currentAccessToken()?->delete();
+        $request->user()?->currentAccessToken()?->delete();
+
+        if ($request->hasSession()) {
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+        }
 
         return response()->json(['message' => 'Signed out.']);
     }

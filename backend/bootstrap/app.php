@@ -35,6 +35,9 @@ return Application::configure(basePath: dirname(__DIR__))
             OptionalSanctumAuth::class,
         ]);
 
+        // First-party SPA: session cookies + CSRF for stateful domains.
+        $middleware->statefulApi();
+
         $middleware->validateCsrfTokens(except: [
             'payments/webhook/*',
         ]);
