@@ -3,18 +3,22 @@
 namespace App\Models;
 
 use Database\Factories\UserFactory;
+use Illuminate\Auth\MustVerifyEmail as EmailVerifiable;
+use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Laravel\Sanctum\HasApiTokens;
 
-class User extends Authenticatable
+class User extends Authenticatable implements MustVerifyEmail
 {
     /** @use HasFactory<UserFactory> */
-    use HasApiTokens, HasFactory, Notifiable, SoftDeletes;
+    use EmailVerifiable, HasApiTokens, HasFactory, Notifiable, SoftDeletes;
 
     public const ROLE_READER = 'reader';
 
@@ -30,11 +34,16 @@ class User extends Authenticatable
         'locale',
         'status',
         'email_verified_at',
+        'two_factor_secret',
+        'two_factor_confirmed_at',
+        'two_factor_recovery_codes',
     ];
 
     protected $hidden = [
         'password',
         'remember_token',
+        'two_factor_secret',
+        'two_factor_recovery_codes',
     ];
 
     protected function casts(): array
@@ -42,7 +51,54 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'two_factor_secret' => 'encrypted',
+            'two_factor_confirmed_at' => 'datetime',
+            'two_factor_recovery_codes' => 'array',
         ];
+    }
+
+    public function hasConfirmedTwoFactor(): bool
+    {
+        return $this->two_factor_confirmed_at !== null && filled($this->two_factor_secret);
+    }
+
+    public function generateTwoFactorRecoveryCodes(): array
+    {
+        $codes = collect(range(1, 8))
+            ->map(fn (): string => strtolower(Str::random(4).'-'.Str::random(4)))
+            ->values()
+            ->all();
+
+        $this->forceFill([
+            'two_factor_recovery_codes' => array_map(
+                static fn (string $code): string => Hash::make($code),
+                $codes,
+            ),
+        ])->save();
+
+        return $codes;
+    }
+
+    public function replaceUsedTwoFactorRecoveryCode(string $code): bool
+    {
+        $codes = $this->two_factor_recovery_codes ?? [];
+        $matched = null;
+
+        foreach ($codes as $index => $hashed) {
+            if (Hash::check($code, $hashed)) {
+                $matched = $index;
+                break;
+            }
+        }
+
+        if ($matched === null) {
+            return false;
+        }
+
+        unset($codes[$matched]);
+        $this->forceFill(['two_factor_recovery_codes' => array_values($codes)])->save();
+
+        return true;
     }
 
     public function isAdmin(): bool

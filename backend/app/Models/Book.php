@@ -89,6 +89,32 @@ class Book extends Model
         return $query->where('status', self::STATUS_PUBLISHED);
     }
 
+    /**
+     * Full-text search on MySQL/MariaDB; LIKE fallback for SQLite (tests/dev).
+     * Author name / pen name always uses LIKE because they live on other tables.
+     */
+    public function scopeSearch(Builder $query, string $term): Builder
+    {
+        $driver = $query->getQuery()->getConnection()->getDriverName();
+
+        return $query->where(function (Builder $q) use ($term, $driver) {
+            if (in_array($driver, ['mysql', 'mariadb'], true)) {
+                $q->whereFullText(['title', 'description', 'isbn'], $term);
+            } else {
+                $like = '%'.$term.'%';
+                $q->where('title', 'like', $like)
+                    ->orWhere('description', 'like', $like)
+                    ->orWhere('isbn', 'like', $like);
+            }
+
+            $like = '%'.$term.'%';
+            $q->orWhereHas('author', function (Builder $author) use ($like) {
+                $author->where('name', 'like', $like)
+                    ->orWhereHas('authorProfile', fn (Builder $profile) => $profile->where('pen_name', 'like', $like));
+            });
+        });
+    }
+
     public function getRouteKeyName(): string
     {
         return 'slug';

@@ -21,9 +21,14 @@ return Application::configure(basePath: dirname(__DIR__))
             'role' => EnsureRole::class,
         ]);
 
-        // Behind Caddy/nginx: trust all proxies so $request->secure() and
-        // client IPs (rate limiting, logs) reflect X-Forwarded-* headers.
-        $middleware->trustProxies(at: '*');
+        // Behind a reverse proxy so $request->secure() and client IPs (rate
+        // limiting, logs) reflect X-Forwarded-*. Default trusts Docker
+        // private ranges (compose/Caddy); set TRUSTED_PROXIES=* on Railway
+        // where only the platform proxy can reach the container.
+        $middleware->trustProxies(at: env(
+            'TRUSTED_PROXIES',
+            '10.0.0.0/8,172.16.0.0/12,192.168.0.0/16',
+        ));
 
         // Global API rate limit (per IP, Redis in production).
         $middleware->throttleApi();

@@ -12,11 +12,17 @@ type RegisterPayload = {
   locale: 'en' | 'fr'
 }
 
+export type LoginOutcome =
+  | { status: 'ok'; user: User }
+  | { status: 'setup_required'; setupToken: string }
+  | { status: 'challenge_required'; challengeToken: string }
+
 type AuthContextValue = {
   user: User | null
   loading: boolean
-  login: (email: string, password: string) => Promise<User>
-  register: (payload: RegisterPayload) => Promise<User>
+  login: (email: string, password: string) => Promise<LoginOutcome>
+  register: (payload: RegisterPayload) => Promise<{ email: string }>
+  completeLogin: (user: User) => void
   logout: () => Promise<void>
   refresh: () => Promise<void>
   setUser: (user: User | null) => void
@@ -56,28 +62,43 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('libri:unauthorized', onUnauthorized)
   }, [])
 
-  const login = useCallback(async (email: string, password: string) => {
+  const login = useCallback(async (email: string, password: string): Promise<LoginOutcome> => {
     await ensureCsrfCookie()
-    const result = await api<{ user: User }>('/auth/login', {
-      method: 'POST',
-      body: { email, password },
-    })
+    const result = await api<{ user?: User; code?: string; setup_token?: string; challenge_token?: string }>(
+      '/auth/login',
+      {
+        method: 'POST',
+        body: { email, password },
+      },
+    )
+
+    if (result.code === 'two_factor_setup_required' && result.setup_token) {
+      return { status: 'setup_required', setupToken: result.setup_token }
+    }
+
+    if (result.code === 'two_factor_challenge_required' && result.challenge_token) {
+      return { status: 'challenge_required', challengeToken: result.challenge_token }
+    }
+
+    if (!result.user) {
+      throw new Error('Unexpected login response')
+    }
 
     setUser(result.user)
 
-    return result.user
+    return { status: 'ok', user: result.user }
+  }, [])
+
+  const completeLogin = useCallback((user: User) => {
+    setUser(user)
   }, [])
 
   const register = useCallback(async (payload: RegisterPayload) => {
     await ensureCsrfCookie()
-    const result = await api<{ user: User }>('/auth/register', {
+    return api<{ email: string }>('/auth/register', {
       method: 'POST',
       body: payload,
     })
-
-    setUser(result.user)
-
-    return result.user
   }, [])
 
   const logout = useCallback(async () => {
@@ -91,8 +112,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const value = useMemo(
-    () => ({ user, loading, login, register, logout, refresh, setUser }),
-    [user, loading, login, register, logout, refresh],
+    () => ({ user, loading, login, register, completeLogin, logout, refresh, setUser }),
+    [user, loading, login, register, completeLogin, logout, refresh],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

@@ -32,16 +32,7 @@ class BookController extends Controller
             ->withAvg(['reviews as rating_avg' => fn ($q) => $q->where('is_hidden', false)], 'rating');
 
         if (! empty($filters['q'])) {
-            $term = '%'.$filters['q'].'%';
-            $query->where(function ($q) use ($term) {
-                $q->where('title', 'like', $term)
-                    ->orWhere('description', 'like', $term)
-                    ->orWhere('isbn', 'like', $term)
-                    ->orWhereHas('author', function ($author) use ($term) {
-                        $author->where('name', 'like', $term)
-                            ->orWhereHas('authorProfile', fn ($profile) => $profile->where('pen_name', 'like', $term));
-                    });
-            });
+            $query->search($filters['q']);
         }
 
         if (! empty($filters['category'])) {

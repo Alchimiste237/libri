@@ -1,0 +1,51 @@
+# Caddy terminates TLS (Let's Encrypt when a domain is set), serves the
+# React SPA, and routes API traffic to PHP-FPM. Same-origin ⇒ no CORS in prod.
+{
+	admin off
+}
+
+# Local / no-domain default: plain HTTP on the mapped port.
+# For real TLS set CADDY_SITE_ADDR=your-domain.example (compose maps 80/443).
+{$CADDY_SITE_ADDR:0.0.0.0:8080} {
+	encode gzip zstd
+
+	handle /api/* {
+		root * /var/www/html/public
+		php_fastcgi app:9000
+	}
+
+	handle /sanctum/* {
+		root * /var/www/html/public
+		php_fastcgi app:9000
+	}
+
+	handle /up {
+		root * /var/www/html/public
+		php_fastcgi app:9000
+	}
+
+	# Covers / uploaded public files (symlink → storage/app/public).
+	handle /storage/* {
+		root * /var/www/html/public
+		php_fastcgi app:9000
+	}
+
+	# SPA fallback: built Vite assets + history routing.
+	handle {
+		root * /var/www/public-app
+		try_files {path} /index.html
+		file_server
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	log {
+		output stdout
+		format console
+	}
+}

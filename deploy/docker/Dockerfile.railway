@@ -1,0 +1,69 @@
+# Railway image: SPA + Caddy + PHP-FPM + queue + scheduler in one container
+# (Railway volumes cannot be shared across services, so roles co-locate).
+FROM node:22-alpine AS frontend-build
+WORKDIR /src
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+COPY frontend/ ./
+# Same-origin behind Caddy: relative /api. Overrides any .env (Vite prefers
+# process env); keeps localhost URLs out of the production bundle.
+ENV VITE_API_URL=/api
+RUN npm run build
+
+FROM php:8.4-fpm-alpine AS app
+RUN apk add --no-cache \
+        caddy \
+        curl \
+        libzip \
+        oniguruma \
+        icu-libs \
+        icu-dev \
+        libxml2-dev \
+        supervisor \
+        zip \
+        unzip \
+        su-exec \
+    && docker-php-ext-install -j"$(nproc)" \
+        bcmath \
+        exif \
+        intl \
+        mbstring \
+        mysqli \
+        pdo_mysql \
+        zip \
+    && apk del --no-cache icu-dev libxml2-dev
+
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+
+COPY deploy/php/opcache.ini /usr/local/etc/php/conf.d/opcache.ini
+COPY deploy/php/php.ini /usr/local/etc/php/conf.d/zz-app.ini
+
+WORKDIR /var/www/html
+
+COPY backend/composer.json backend/composer.lock ./
+RUN composer install --no-dev --no-interaction --no-scripts --no-autoloader --prefer-dist
+COPY backend/ ./
+RUN composer dump-autoload --optimize --no-scripts \
+    && mkdir -p \
+        storage/app/private \
+        storage/app/public \
+        storage/framework/cache/data \
+        storage/framework/sessions \
+        storage/framework/views \
+        storage/logs \
+        bootstrap/cache \
+    && chown -R www-data:www-data storage bootstrap/cache public \
+    && chmod -R ug+rwx storage bootstrap/cache
+
+COPY --from=frontend-build /src/dist /var/www/public-app
+RUN chown -R www-data:www-data /var/www/public-app
+
+COPY deploy/Caddyfile.railway /etc/caddy/Caddyfile
+COPY deploy/php/supervisord.conf /etc/supervisord.conf
+COPY deploy/php/entrypoint.sh /usr/local/bin/entrypoint.sh
+RUN chmod +x /usr/local/bin/entrypoint.sh
+
+# Caddy binds $PORT (Railway injects it; default 8080) — edge terminates TLS.
+EXPOSE 8080
+ENTRYPOINT ["entrypoint.sh"]
+CMD ["supervisord", "-c", "/etc/supervisord.conf"]

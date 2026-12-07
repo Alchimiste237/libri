@@ -1,0 +1,49 @@
+# Railway: edge terminates TLS; this Caddy only serves HTTP on $PORT
+# and reverse-proxies PHP + the built SPA on one origin.
+{
+	admin off
+}
+
+:{$PORT:8080} {
+	encode gzip zstd
+
+	handle /api/* {
+		root * /var/www/html/public
+		php_fastcgi 127.0.0.1:9000
+	}
+
+	handle /sanctum/* {
+		root * /var/www/html/public
+		php_fastcgi 127.0.0.1:9000
+	}
+
+	handle /up {
+		root * /var/www/html/public
+		php_fastcgi 127.0.0.1:9000
+	}
+
+	# Covers / uploaded public files (symlink → storage/app/public).
+	handle /storage/* {
+		root * /var/www/html/public
+		php_fastcgi 127.0.0.1:9000
+	}
+
+	# SPA fallback: built Vite assets + history routing.
+	handle {
+		root * /var/www/public-app
+		try_files {path} /index.html
+		file_server
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	log {
+		output stdout
+		format console
+	}
+}

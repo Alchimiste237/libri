@@ -11,8 +11,16 @@ backend/vendor/
 .env
 .env.*
 !.env.example
+!backend/.env.example
+!backend/.env.production.example
+!.env.production.example
 backend/.env
+backend/.env.production
 frontend/.env
+
+# Restic / local backup artifacts
+backups/
+*.restic
 
 # Local files & caches
 backend/database/database.sqlite

@@ -21,6 +21,7 @@ use App\Http\Controllers\PaymentWebhookController;
 use App\Http\Controllers\ReadingController;
 use App\Http\Controllers\ReviewController;
 use App\Http\Controllers\SubscriptionController;
+use App\Http\Controllers\TwoFactorController;
 use App\Services\SettingsService;
 use Illuminate\Support\Facades\Route;
 
@@ -62,6 +63,14 @@ Route::post('/copyright-complaints', [CopyrightComplaintController::class, 'stor
 */
 Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:auth');
 Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:auth');
+Route::get('/auth/verify-email', [AuthController::class, 'verifyEmail'])->name('verification.verify');
+Route::post('/auth/email/resend', [AuthController::class, 'resendVerification'])->middleware('throttle:6,1');
+Route::post('/auth/forgot-password', [AuthController::class, 'forgotPassword'])->middleware('throttle:password-reset');
+Route::post('/auth/reset-password', [AuthController::class, 'resetPassword'])->middleware('throttle:password-reset');
+Route::post('/auth/two-factor/setup', [TwoFactorController::class, 'setup'])->middleware('throttle:auth');
+Route::post('/auth/two-factor/confirm', [TwoFactorController::class, 'confirm'])->middleware('throttle:auth');
+Route::post('/auth/two-factor/challenge', [TwoFactorController::class, 'challenge'])->middleware('throttle:auth');
+Route::middleware('auth:sanctum')->post('/auth/two-factor/disable', [TwoFactorController::class, 'disable']);
 
 /*
 |--------------------------------------------------------------------------

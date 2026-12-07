@@ -1,0 +1,168 @@
+name: libri
+
+# Single-VPS production stack: Caddy (TLS + SPA) → PHP-FPM → MySQL,
+# plus a queue worker and the Laravel scheduler. Optional Uptime Kuma
+# monitors /up from the host network.
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    ports:
+      # Bare-domain CADDY_SITE_ADDR (e.g. libri.lxi.be) ⇒ Caddy listens on
+      # 80/443 inside the container for auto-TLS (Let's Encrypt HTTP-01).
+      # For HTTP-only local testing set CADDY_SITE_ADDR=0.0.0.0:8080 and
+      # CADDY_HTTP_BIND=80:8080 (no HTTPS listener).
+      - "${CADDY_HTTP_BIND:-80:80}"
+      - "${CADDY_HTTPS_BIND:-443:443}"
+    environment:
+      # Public site address for Caddy (bare domain ⇒ auto-HTTPS).
+      CADDY_SITE_ADDR: ${CADDY_SITE_ADDR:-0.0.0.0:8080}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - libri
+
+  app:
+    build:
+      context: .
+      dockerfile: deploy/docker/Dockerfile.backend
+    restart: unless-stopped
+    env_file:
+      - ./backend/.env.production
+    environment:
+      # Container-only overrides; app URLs/DSN come from .env.production.
+      APP_ENV: production
+      APP_DEBUG: "false"
+      DB_HOST: db
+      QUEUE_CONNECTION: database
+      SESSION_DRIVER: database
+      CACHE_STORE: database
+      LOG_CHANNEL: stack
+      LOG_STACK: stderr,daily
+      LOG_LEVEL: ${LOG_LEVEL:-warning}
+      RUN_MIGRATIONS: ${RUN_MIGRATIONS:-true}
+    volumes:
+      - app_storage:/var/www/html/storage
+      - app_bootstrap:/var/www/html/bootstrap/cache
+    healthcheck:
+      test: ["CMD-SHELL", "pidof php-fpm >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - libri
+
+  queue:
+    build:
+      context: .
+      dockerfile: deploy/docker/Dockerfile.backend
+    restart: unless-stopped
+    env_file:
+      - ./backend/.env.production
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+      DB_HOST: db
+      QUEUE_CONNECTION: database
+      SESSION_DRIVER: database
+      CACHE_STORE: database
+      LOG_CHANNEL: stack
+      LOG_STACK: stderr,daily
+      LOG_LEVEL: ${LOG_LEVEL:-warning}
+    command: ["php", "artisan", "queue:work", "--tries=3", "--timeout=120", "--sleep=3"]
+    volumes:
+      - app_storage:/var/www/html/storage
+      - app_bootstrap:/var/www/html/bootstrap/cache
+    depends_on:
+      app:
+        condition: service_healthy
+      db:
+        condition: service_healthy
+    networks:
+      - libri
+
+  scheduler:
+    build:
+      context: .
+      dockerfile: deploy/docker/Dockerfile.backend
+    restart: unless-stopped
+    env_file:
+      - ./backend/.env.production
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+      DB_HOST: db
+      QUEUE_CONNECTION: database
+      SESSION_DRIVER: database
+      CACHE_STORE: database
+      LOG_CHANNEL: stack
+      LOG_STACK: stderr,daily
+      LOG_LEVEL: ${LOG_LEVEL:-warning}
+    command: ["php", "artisan", "schedule:work"]
+    volumes:
+      - app_storage:/var/www/html/storage
+      - app_bootstrap:/var/www/html/bootstrap/cache
+    depends_on:
+      app:
+        condition: service_healthy
+      db:
+        condition: service_healthy
+    networks:
+      - libri
+
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --innodb-buffer-pool-size=256M
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-libri}
+      MYSQL_USER: ${MYSQL_USER:-libri}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?set MYSQL_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD}
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks:
+      - libri
+
+  # Lightweight status page (optional). Point it at http://caddy:8080/up
+  # and the public https://your-domain/up once DNS is live.
+  uptime-kuma:
+    image: louislam/uptime-kuma:1
+    restart: unless-stopped
+    profiles: ["monitoring"]
+    volumes:
+      - uptime_data:/app/data
+    ports:
+      - "127.0.0.1:3001:3001"
+    networks:
+      - libri
+
+volumes:
+  app_storage:
+  app_bootstrap:
+  db_data:
+  caddy_data:
+  caddy_config:
+  uptime_data:
+
+networks:
+  libri:
+    driver: bridge

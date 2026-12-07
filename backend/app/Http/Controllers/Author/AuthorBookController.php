@@ -5,8 +5,8 @@ namespace App\Http\Controllers\Author;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\BookDetailResource;
 use App\Http\Resources\BookResource;
+use App\Jobs\ExtractBookChapters;
 use App\Models\Book;
-use App\Models\BookChapter;
 use App\Models\ReadingActivity;
 use App\Services\BookContentExtractor;
 use App\Services\SettingsService;
@@ -86,16 +86,17 @@ class AuthorBookController extends Controller
 
         $path = $file->store('books/'.$request->user()->id, 'local');
         $coverPath = null;
+        $book = null;
 
         try {
-            $chapters = $this->extractor->extract(Storage::disk('local')->path($path), $format);
+            $this->extractor->assertReadable(Storage::disk('local')->path($path), $format);
 
             if ($request->hasFile('cover')) {
                 $coverPath = $request->file('cover')->store('covers', 'public');
             }
 
-            $book = DB::transaction(function () use ($request, $data, $path, $format, $coverPath, $chapters) {
-                $book = Book::create([
+            $book = DB::transaction(function () use ($request, $data, $path, $format, $coverPath) {
+                return Book::create([
                     'author_id' => $request->user()->id,
                     'category_id' => $data['category_id'] ?? null,
                     'title' => $data['title'],
@@ -110,15 +111,18 @@ class AuthorBookController extends Controller
                     'preview_chapters' => $data['preview_chapters'] ?? $this->settings->int('preview_chapters'),
                     'copyright_declared' => $request->boolean('copyright_declared'),
                     'status' => Book::STATUS_DRAFT,
-                    'page_count' => count($chapters),
+                    'page_count' => 0,
                     'word_count' => 0,
                 ]);
-
-                $this->replaceChapters($book, $chapters);
-
-                return $book;
             });
+
+            ExtractBookChapters::dispatch($book->id);
         } catch (\Throwable $e) {
+            if ($book?->exists) {
+                $book->chapters()->delete();
+                $book->delete();
+            }
+
             Storage::disk('local')->delete($path);
             if ($coverPath) {
                 Storage::disk('public')->delete($coverPath);
@@ -151,7 +155,6 @@ class AuthorBookController extends Controller
         ]);
 
         $newFile = null;
-        $newChapters = null;
         $oldFile = $book->file_path;
 
         if ($request->hasFile('file')) {
@@ -164,7 +167,7 @@ class AuthorBookController extends Controller
             $newFile = $request->file('file')->store('books/'.$book->author_id, 'local');
 
             try {
-                $newChapters = $this->extractor->extract(Storage::disk('local')->path($newFile), $format);
+                $this->extractor->assertReadable(Storage::disk('local')->path($newFile), $format);
             } catch (\Throwable $e) {
                 Storage::disk('local')->delete($newFile);
 
@@ -188,17 +191,16 @@ class AuthorBookController extends Controller
             $data['file_format'] = strtolower($request->file('file')->getClientOriginalExtension());
         }
 
-        DB::transaction(function () use ($book, $data, $newChapters) {
+        DB::transaction(function () use ($book, $data) {
             $book->update($data);
-
-            if ($newChapters !== null) {
-                $book->chapters()->delete();
-                $this->replaceChapters($book, $newChapters);
-            }
         });
 
-        if ($newFile && $oldFile) {
-            Storage::disk('local')->delete($oldFile);
+        if ($newFile) {
+            ExtractBookChapters::dispatch($book->id);
+
+            if ($oldFile) {
+                Storage::disk('local')->delete($oldFile);
+            }
         }
 
         if ($oldCover) {
@@ -273,30 +275,6 @@ class AuthorBookController extends Controller
                 'reviews_count' => $book->reviews()->count(),
             ],
             'activity_last_30_days' => $activityByDay,
-        ]);
-    }
-
-    private function replaceChapters(Book $book, array $chapters): void
-    {
-        $wordCount = 0;
-
-        foreach (array_values($chapters) as $index => $chapter) {
-            $content = BookChapter::normalizeText($chapter['content']);
-            $words = BookChapter::countWords($content);
-            $wordCount += $words;
-
-            BookChapter::create([
-                'book_id' => $book->id,
-                'position' => $index + 1,
-                'title' => mb_substr($chapter['title'] ?: 'Chapter '.($index + 1), 0, 190),
-                'content' => $content,
-                'word_count' => $words,
-            ]);
-        }
-
-        $book->update([
-            'word_count' => $wordCount,
-            'page_count' => count($chapters),
         ]);
     }
 

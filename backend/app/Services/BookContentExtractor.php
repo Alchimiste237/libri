@@ -53,6 +53,57 @@ class BookContentExtractor
     }
 
     /**
+     * Cheap synchronous probe so unreadable uploads fail the HTTP request
+     * with a 422 before a book row or queue job is created.
+     *
+     * @throws ValidationException
+     */
+    public function assertReadable(string $absolutePath, string $format): void
+    {
+        try {
+            match (strtolower($format)) {
+                'epub' => $this->probeEpub($absolutePath),
+                'pdf' => $this->probePdf($absolutePath),
+                default => throw ValidationException::withMessages([
+                    'file' => 'Only PDF and EPUB files are supported.',
+                ]),
+            };
+        } catch (ValidationException $e) {
+            throw $e;
+        } catch (Throwable $e) {
+            report($e);
+
+            throw ValidationException::withMessages([
+                'file' => 'We could not read that file. Please check it is a valid '.strtoupper($format).'.',
+            ]);
+        }
+    }
+
+    private function probeEpub(string $path): void
+    {
+        $zip = new ZipArchive;
+
+        if ($zip->open($path) !== true) {
+            throw new \RuntimeException('Unable to open EPUB archive.');
+        }
+
+        try {
+            $this->findOpfPath($zip);
+        } finally {
+            $zip->close();
+        }
+    }
+
+    private function probePdf(string $path): void
+    {
+        $header = file_get_contents($path, false, null, 0, 5);
+
+        if ($header === false || ! str_starts_with($header, '%PDF')) {
+            throw new \RuntimeException('File is not a PDF.');
+        }
+    }
+
+    /**
      * @return array<int, array{title: string, content: string}>
      */
     private function extractEpub(string $path): array

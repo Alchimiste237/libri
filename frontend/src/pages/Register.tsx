@@ -29,7 +29,7 @@ export default function Register() {
     setFieldErrors({})
 
     try {
-      await register({
+      const result = await register({
         name: name.trim(),
         email: email.trim(),
         password,
@@ -38,7 +38,7 @@ export default function Register() {
         locale,
       })
 
-      navigate(role === 'author' ? '/author/books/new' : '/account/library')
+      navigate(`/verify-email?email=${encodeURIComponent(result.email)}`)
     } catch (err) {
       if (err instanceof ApiError) {
         setError(err.message)

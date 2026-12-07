@@ -1,16 +1,20 @@
-const BASE_URL = (import.meta.env.VITE_API_URL ?? 'http://localhost:8000/api').replace(/\/$/, '')
+// Default is same-origin /api (production behind Caddy). Local dev sets
+// VITE_API_URL=http://localhost:8000/api in frontend/.env.
+const BASE_URL = (import.meta.env.VITE_API_URL ?? '/api').replace(/\/$/, '')
 
 const LOCALE_KEY = 'libri.locale'
 
 export class ApiError extends Error {
   status: number
+  code?: string
   errors: Record<string, string[]>
 
-  constructor(message: string, status: number, errors: Record<string, string[]> = {}) {
+  constructor(message: string, status: number, errors: Record<string, string[]> = {}, code?: string) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.errors = errors
+    this.code = code
   }
 
   fieldError(field: string): string | undefined {
@@ -109,7 +113,12 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
         ? (data.errors as Record<string, string[]>)
         : {}
 
-    throw new ApiError(message, response.status, errors)
+    const code =
+      data && typeof data === 'object' && 'code' in data && typeof data.code === 'string'
+        ? data.code
+        : undefined
+
+    throw new ApiError(message, response.status, errors, code)
   }
 
   return data as T

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { ArrowRight, BookOpen, ShieldCheck } from 'lucide-react'
+import { ArrowRight, BookOpen, MailWarning, ShieldCheck } from 'lucide-react'
 import { Alert, Field, Spinner } from '../components/ui'
 import { Logo } from '../components/Layout'
 import { useI18n } from '../i18n'
@@ -21,17 +21,34 @@ export default function Login() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [needsVerification, setNeedsVerification] = useState(false)
   const [busy, setBusy] = useState(false)
 
   const next = params.get('next')
+  const resetDone = params.get('reset') === '1'
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault()
     setBusy(true)
     setError(null)
+    setNeedsVerification(false)
 
     try {
-      const user = await login(email.trim(), password)
+      const outcome = await login(email.trim(), password)
+
+      if (outcome.status === 'setup_required') {
+        sessionStorage.setItem('libri.2fa.setup', outcome.setupToken)
+        navigate('/two-factor/setup')
+        return
+      }
+
+      if (outcome.status === 'challenge_required') {
+        sessionStorage.setItem('libri.2fa.challenge', outcome.challengeToken)
+        navigate('/two-factor/challenge')
+        return
+      }
+
+      const user = outcome.user
 
       if (next) {
         navigate(next)
@@ -43,7 +60,12 @@ export default function Login() {
         navigate('/account/library')
       }
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : t('common.error'))
+      if (err instanceof ApiError && err.code === 'email_not_verified') {
+        setNeedsVerification(true)
+        setError(err.message)
+      } else {
+        setError(err instanceof ApiError ? err.message : t('common.error'))
+      }
     } finally {
       setBusy(false)
     }
@@ -57,6 +79,7 @@ export default function Login() {
         <p className="mt-2 text-sm text-muted">{t('auth.signin.sub')}</p>
 
         <form onSubmit={submit} className="mt-8 space-y-4">
+          {resetDone && <Alert tone="success">{t('auth.reset.done')}</Alert>}
           {error && <Alert tone="error">{error}</Alert>}
 
           <Field label={t('auth.email')}>
@@ -87,6 +110,26 @@ export default function Login() {
             {busy ? <Spinner className="h-4 w-4" /> : null}
             {t('auth.signin.cta')}
           </button>
+
+          {needsVerification && (
+            <div className="rounded-xl border border-gold-400/50 bg-gold-50 p-4">
+              <div className="flex items-start gap-3">
+                <MailWarning className="mt-0.5 h-4 w-4 shrink-0 text-gold-600" />
+                <div className="flex-1 space-y-2">
+                  <p className="text-sm text-ink">{t('auth.verify.notice')}</p>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      navigate(`/verify-email?email=${encodeURIComponent(email.trim())}`)
+                    }
+                    className="font-semibold text-ink link-underline"
+                  >
+                    {t('auth.verify.resendCta')}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
         </form>
 
         <p className="mt-5 text-sm text-muted">
@@ -96,7 +139,11 @@ export default function Login() {
           </Link>
         </p>
 
-        <p className="mt-2 text-xs text-muted">{t('auth.forgot')}</p>
+        <p className="mt-5 text-sm text-muted">
+          <Link to="/forgot-password" className="font-semibold text-ink link-underline">
+            {t('auth.forgot.link')}
+          </Link>
+        </p>
       </div>
 
       <div className="rounded-3xl border border-line bg-white p-6 shadow-soft">

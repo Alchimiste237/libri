@@ -10,6 +10,11 @@ import Preview from './pages/Preview'
 import Reader from './pages/Reader'
 import Login from './pages/Login'
 import Register from './pages/Register'
+import VerifyEmail from './pages/VerifyEmail'
+import ForgotPassword from './pages/ForgotPassword'
+import ResetPassword from './pages/ResetPassword'
+import TwoFactorChallenge from './pages/TwoFactorChallenge'
+import TwoFactorSetup from './pages/TwoFactorSetup'
 import Plans from './pages/Plans'
 import AuthorPublic from './pages/AuthorPublic'
 import Copyright from './pages/Copyright'
@@ -53,6 +58,11 @@ export default function App() {
           <Route path="plans" element={<Plans />} />
           <Route path="login" element={<Login />} />
           <Route path="register" element={<Register />} />
+          <Route path="verify-email" element={<VerifyEmail />} />
+          <Route path="forgot-password" element={<ForgotPassword />} />
+          <Route path="reset-password" element={<ResetPassword />} />
+          <Route path="two-factor/challenge" element={<TwoFactorChallenge />} />
+          <Route path="two-factor/setup" element={<TwoFactorSetup />} />
           <Route path="authors/:id" element={<AuthorPublic />} />
           <Route path="copyright" element={<Copyright />} />
           <Route path="*" element={<NotFound />} />
