@@ -10,7 +10,7 @@ COPY frontend/ ./
 ENV VITE_API_URL=/api
 RUN npm run build
 
-FROM php:8.4-fpm-alpine AS app
+FROM php:8.6-fpm-alpine AS app
 RUN apk add --no-cache \
         curl \
         libzip \
