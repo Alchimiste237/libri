@@ -1,6 +1,6 @@
 # Build frontend assets (Node) and ship them with the PHP-FPM image so the
 # stack has no separate frontend container.
-FROM node:22-alpine AS frontend-build
+FROM node:25-alpine AS frontend-build
 WORKDIR /src
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
